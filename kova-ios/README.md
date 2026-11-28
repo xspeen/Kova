@@ -7,6 +7,10 @@ Kova is a premium, local-first notes app for iOS in the spirit of Google Keep, r
 - Minimum OS: **iOS 17.0**
 - Stack: **Swift 5.9+, SwiftUI, SwiftData (@Model), Xcode 15**
 
+## Continuous integration
+
+Every push to `main` runs `.github/workflows/ios.yml` on GitHub Actions: XcodeGen generates the project from `project.yml`, then `xcodebuild` performs an unsigned, simulator-safe build of the **Kova** scheme. The resulting `Kova.app` is uploaded as a workflow artifact (`kova-ios-build`). Open the **Actions** tab to download it.
+
 ## Features
 
 - **Splash screen on every launch** — geometric "K" logo drawn with SwiftUI shapes, tagline ("Your thoughts. Yours alone."), three feature rows (Offline first, No ads, No tracking), and a Continue button that animates into the app.

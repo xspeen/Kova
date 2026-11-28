@@ -21,9 +21,9 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
@@ -306,7 +306,7 @@ fun HomeScreen(
                     icon = when (section) {
                         HomeSection.NOTES -> Icons.AutoMirrored.Filled.Notes
                         HomeSection.ARCHIVE -> Icons.Outlined.Archive
-                        HomeSection.TRASH -> Icons.AutoMirrored.Filled.Delete
+                        HomeSection.TRASH -> Icons.Outlined.Delete
                     },
                     title = when (section) {
                         HomeSection.NOTES -> "No notes yet"
@@ -474,7 +474,7 @@ private fun KovaDrawer(
             )
             DrawerItem(
                 label = HomeSection.TRASH.title,
-                icon = Icons.AutoMirrored.Filled.Delete,
+                icon = Icons.Outlined.Delete,
                 selected = currentSection == HomeSection.TRASH,
                 onClick = { onSectionSelected(HomeSection.TRASH) }
             )
