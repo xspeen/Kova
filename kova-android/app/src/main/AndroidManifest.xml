@@ -4,6 +4,12 @@
     <!-- Kova is 100% local-first. Deliberately NO INTERNET permission:
          no analytics, no ads, no tracking. Notes never leave the device. -->
 
+    <!-- Microphone: only for offline voice notes, recorded to app-private storage. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Notifications: only for local note reminders fired by AlarmManager. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -20,6 +26,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -18,7 +18,7 @@ class NoteRepository(private val dao: NoteDao) {
 
     suspend fun getAllForExport(): List<NoteEntity> = dao.getAllForExport()
 
-    suspend fun upsert(note: NoteEntity) = dao.upsert(note)
+    suspend fun upsert(note: NoteEntity): Long = dao.upsert(note)
 
     suspend fun delete(note: NoteEntity) = dao.delete(note)
 

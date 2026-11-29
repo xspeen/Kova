@@ -20,5 +20,9 @@ data class NoteEntity(
     val isTrashed: Boolean = false,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
-    val label: String = ""
+    val label: String = "",
+    /** JSON array of attachments: [{"type":"image|drawing|audio","path":"...","durationMs":0}] */
+    val attachments: String = "",
+    /** Epoch millis of the next reminder; 0 = no reminder. */
+    val reminderAt: Long = 0L
 )

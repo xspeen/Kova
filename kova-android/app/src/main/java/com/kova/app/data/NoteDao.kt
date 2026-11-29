@@ -37,7 +37,7 @@ interface NoteDao {
     suspend fun getAllForExport(): List<NoteEntity>
 
     @Upsert
-    suspend fun upsert(note: NoteEntity)
+    suspend fun upsert(note: NoteEntity): Long
 
     @Delete
     suspend fun delete(note: NoteEntity)

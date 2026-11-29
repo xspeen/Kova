@@ -8,6 +8,7 @@ import com.kova.app.data.KovaDatabase
 import com.kova.app.data.NoteEntity
 import com.kova.app.data.NoteRepository
 import com.kova.app.data.SettingsStore
+import com.kova.app.reminders.ReminderScheduler
 import com.kova.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,8 @@ import org.json.JSONObject
  */
 class NoteViewModel(
     private val repository: NoteRepository,
-    private val settingsStore: SettingsStore
+    private val settingsStore: SettingsStore,
+    private val appContext: Context
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -81,25 +83,41 @@ class NoteViewModel(
         title: String,
         body: String,
         colorIndex: Int,
-        isPinned: Boolean
+        isPinned: Boolean,
+        attachments: String? = null,
+        reminderAt: Long? = null
     ) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
+            val newAttachments = attachments ?: existing?.attachments ?: ""
+            val newReminderAt = reminderAt ?: existing?.reminderAt ?: 0L
             val note = existing?.copy(
                 title = title,
                 body = body,
                 colorIndex = colorIndex,
                 isPinned = isPinned,
+                attachments = newAttachments,
+                reminderAt = newReminderAt,
                 updatedAt = now
             ) ?: NoteEntity(
                 title = title,
                 body = body,
                 colorIndex = colorIndex,
                 isPinned = isPinned,
+                attachments = newAttachments,
+                reminderAt = newReminderAt,
                 createdAt = now,
                 updatedAt = now
             )
-            repository.upsert(note)
+            val id = repository.upsert(note)
+            val previousReminderAt = existing?.reminderAt ?: 0L
+            if (previousReminderAt != newReminderAt) {
+                if (newReminderAt > 0L) {
+                    ReminderScheduler.schedule(appContext, id, title, body, newReminderAt)
+                } else {
+                    ReminderScheduler.cancel(appContext, id)
+                }
+            }
         }
     }
 
@@ -126,17 +144,32 @@ class NoteViewModel(
             repository.upsert(
                 note.copy(isTrashed = true, isPinned = false, updatedAt = now())
             )
+            if (note.reminderAt > 0L) {
+                ReminderScheduler.cancel(appContext, note.id)
+            }
         }
     }
 
     fun restoreFromTrash(note: NoteEntity) {
         viewModelScope.launch {
             repository.upsert(note.copy(isTrashed = false, updatedAt = now()))
+            if (note.reminderAt > 0L) {
+                ReminderScheduler.schedule(
+                    appContext,
+                    note.id,
+                    note.title,
+                    note.body,
+                    note.reminderAt
+                )
+            }
         }
     }
 
     fun deleteForever(note: NoteEntity) {
-        viewModelScope.launch { repository.delete(note) }
+        viewModelScope.launch {
+            ReminderScheduler.cancel(appContext, note.id)
+            repository.delete(note)
+        }
     }
 
     fun emptyTrash() {
@@ -179,7 +212,8 @@ class NoteViewModel(
             val obj = array.optJSONObject(i) ?: continue
             val title = obj.optString("title", "")
             val body = obj.optString("body", "")
-            if (title.isBlank() && body.isBlank()) continue
+            val attachments = obj.optString("attachments", "")
+            if (title.isBlank() && body.isBlank() && attachments.isBlank()) continue
             val note = NoteEntity(
                 title = title,
                 body = body,
@@ -189,7 +223,9 @@ class NoteViewModel(
                 isTrashed = obj.optBoolean("isTrashed", false),
                 createdAt = obj.optLong("createdAt", now),
                 updatedAt = obj.optLong("updatedAt", now),
-                label = obj.optString("label", "")
+                label = obj.optString("label", ""),
+                attachments = attachments,
+                reminderAt = obj.optLong("reminderAt", 0L)
             )
             repository.upsert(note)
             imported++
@@ -211,6 +247,8 @@ class NoteViewModel(
             put("createdAt", note.createdAt)
             put("updatedAt", note.updatedAt)
             put("label", note.label)
+            put("attachments", note.attachments)
+            put("reminderAt", note.reminderAt)
         }
 
         fun factory(context: Context): ViewModelProvider.Factory =
@@ -219,7 +257,8 @@ class NoteViewModel(
                     val database = KovaDatabase.getInstance(context)
                     val viewModel = NoteViewModel(
                         repository = NoteRepository(database.noteDao()),
-                        settingsStore = SettingsStore(context)
+                        settingsStore = SettingsStore(context),
+                        appContext = context.applicationContext
                     )
                     @Suppress("UNCHECKED_CAST")
                     return viewModel as T
