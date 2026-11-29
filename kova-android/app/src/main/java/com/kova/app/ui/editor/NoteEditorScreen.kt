@@ -80,7 +80,6 @@ import com.kova.app.data.NoteAttachments
 import com.kova.app.ui.components.AttachmentImage
 import com.kova.app.ui.components.ColorSwatchRow
 import com.kova.app.ui.components.liquidGlass
-import com.kova.app.ui.theme.KovaIndigo
 import com.kova.app.viewmodel.NoteViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -432,7 +431,7 @@ fun NoteEditorScreen(
                                     "Play recording"
                                 },
                                 tint = if (playingPath == clip.path) {
-                                    KovaIndigo
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
@@ -485,7 +484,7 @@ fun NoteEditorScreen(
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
                             contentDescription = null,
-                            tint = KovaIndigo,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -496,7 +495,7 @@ fun NoteEditorScreen(
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         TextButton(onClick = { reminderAt = 0L }) {
-                            Text(text = "Clear", color = KovaIndigo)
+                            Text(text = "Clear", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -565,7 +564,7 @@ fun NoteEditorScreen(
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     TextButton(onClick = stopRecording) {
-                        Text(text = "Done", color = KovaIndigo)
+                        Text(text = "Done", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -620,7 +619,7 @@ fun NoteEditorScreen(
                         imageVector = Icons.Outlined.Notifications,
                         contentDescription = "Set reminder",
                         tint = if (reminderAt > 0L) {
-                            KovaIndigo
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
@@ -666,12 +665,12 @@ fun NoteEditorScreen(
                         }
                     }
                 ) {
-                    Text(text = "Next", color = KovaIndigo)
+                    Text(text = "Next", color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(text = "Cancel", color = KovaIndigo)
+                    Text(text = "Cancel", color = MaterialTheme.colorScheme.primary)
                 }
             }
         ) {
@@ -707,12 +706,12 @@ fun NoteEditorScreen(
                         showTimePicker = false
                     }
                 ) {
-                    Text(text = "Set", color = KovaIndigo)
+                    Text(text = "Set", color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text(text = "Cancel", color = KovaIndigo)
+                    Text(text = "Cancel", color = MaterialTheme.colorScheme.primary)
                 }
             }
         )

@@ -95,7 +95,10 @@ import com.kova.app.ui.components.NoteCard
 import com.kova.app.ui.components.SkeletonNoteGrid
 import com.kova.app.ui.components.liquidGlass
 import com.kova.app.ui.splash.KovaLogo
-import com.kova.app.ui.theme.KovaIndigo
+import com.kova.app.ui.theme.KovaCapsule
+import com.kova.app.ui.theme.KovaMotionDuration
+import com.kova.app.ui.theme.expressiveSpring
+import com.kova.app.ui.theme.gentleSpring
 import com.kova.app.viewmodel.NoteViewModel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -135,6 +138,7 @@ fun HomeScreen(
 
     val query by viewModel.query.collectAsState()
     val isReady by viewModel.isReady.collectAsState()
+    val gridColumns by viewModel.gridColumns.collectAsState()
     val activeNotes by viewModel.activeNotes.collectAsState()
     val archivedNotes by viewModel.archivedNotes.collectAsState()
     val trashedNotes by viewModel.trashedNotes.collectAsState()
@@ -258,7 +262,9 @@ fun HomeScreen(
                 containerColor = Color.Transparent,
                 topBar = {
                     TopAppBar(
-                        modifier = Modifier.liquidGlass(shape = RectangleShape),
+                        modifier = Modifier
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .liquidGlass(shape = KovaCapsule),
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                 Icon(
@@ -322,9 +328,9 @@ fun HomeScreen(
                             AnimatedVisibility(
                                 visible = createMenuOpen,
                                 enter = scaleIn(
-                                    initialScale = 0.6f,
-                                    animationSpec = tween(220)
-                                ) + fadeIn(tween(220)),
+                                    initialScale = 0.5f,
+                                    animationSpec = expressiveSpring()
+                                ) + fadeIn(tween(KovaMotionDuration.FAST)),
                                 exit = scaleOut(tween(150)) + fadeOut(tween(150))
                             ) {
                                 CreateMenuPill(
@@ -337,13 +343,19 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        val fabRotation by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (createMenuOpen) 135f else 0f,
+                            animationSpec = gentleSpring(),
+                            label = "fabRotation"
+                        )
                         FloatingActionButton(
                             onClick = { createMenuOpen = !createMenuOpen },
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.graphicsLayer {
-                                rotationZ = if (createMenuOpen) 45f else 0f
-                            }
+                            shape = RoundedCornerShape(26.dp),
+                            modifier = Modifier
+                                .size(72.dp)
+                                .graphicsLayer { rotationZ = fabRotation }
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
@@ -381,6 +393,7 @@ fun HomeScreen(
                         notes = notes,
                         query = query,
                         isReady = isReady,
+                        gridColumns = gridColumns,
                         contentPadding = padding,
                         onEditNote = onEditNote,
                         viewModel = viewModel,
@@ -436,6 +449,7 @@ private fun SectionBody(
     notes: List<NoteEntity>,
     query: String,
     isReady: Boolean,
+    gridColumns: Int,
     contentPadding: PaddingValues,
     onEditNote: (Long) -> Unit,
     viewModel: NoteViewModel,
@@ -480,7 +494,7 @@ private fun SectionBody(
                 .padding(contentPadding)
         )
         else -> LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
+            columns = StaggeredGridCells.Fixed(gridColumns.coerceIn(1, 3)),
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -532,11 +546,12 @@ private fun SectionBody(
 @Composable
 private fun StaggeredAppear(index: Int, content: @Composable () -> Unit) {
     val progress = remember { Animatable(0f) }
+    val settleSpec = gentleSpring<Float>()
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay((index.coerceAtMost(10) * 40).toLong())
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 260)
+            animationSpec = settleSpec
         )
     }
     Box(
@@ -559,14 +574,14 @@ private fun CreateMenuPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .liquidGlass(shape = RoundedCornerShape(18.dp))
+            .liquidGlass(shape = KovaCapsule)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = KovaIndigo,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -662,7 +677,7 @@ private fun KovaDrawer(
 
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "Kova v1.0.0",
+                text = "Kova 1.0.3",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(12.dp)

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kova.app.data.NoteAttachments
-import com.kova.app.ui.theme.KovaIndigo
 import java.io.File
 
 /**
@@ -154,7 +153,7 @@ fun DrawingDialog(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Save drawing",
-                            tint = KovaIndigo
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }

@@ -5,12 +5,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,8 +23,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -51,10 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,18 +68,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.kova.app.R
 import com.kova.app.ui.components.AmbientBackdrop
+import com.kova.app.ui.theme.KovaCapsule
+import com.kova.app.ui.theme.KovaMotionDuration
 import com.kova.app.ui.theme.KovaIndigo
+import com.kova.app.ui.theme.expressiveSpring
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Landing experience, in two phases:
- *  1. Intro - the Kova tile draws its "K" stroke by stroke while the glow
- *     blooms behind it, the wordmark letters cascade in and the tagline
- *     fades up. No jumping, no bouncing - just one confident reveal.
- *  2. Hero - a full-screen, edge-to-edge swipeable pager (brand, library,
- *     privacy) with parallax illustrations and an animated page indicator.
+ *  1. Intro - the Kova tile draws its "K" stroke by stroke while a scalloped
+ *     expressive halo blooms behind it, the wordmark cascades in and the
+ *     tagline fades up.
+ *  2. Hero - a full-screen swipeable pager (brand, library, privacy) built
+ *     from expressive capsules: gradient hero tiles, scalloped accents and
+ *     a spring-driven page indicator.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -100,11 +102,11 @@ fun SplashScreen(onContinue: () -> Unit) {
         AnimatedContent(
             targetState = phase,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(420)) +
+                (fadeIn(animationSpec = tween(KovaMotionDuration.SLOW)) +
                     scaleIn(
                         initialScale = 0.97f,
-                        animationSpec = tween(420)
-                    )) togetherWith fadeOut(animationSpec = tween(300))
+                        animationSpec = tween(KovaMotionDuration.SLOW)
+                    )) togetherWith fadeOut(animationSpec = tween(KovaMotionDuration.FAST))
             },
             label = "splashPhase"
         ) { current ->
@@ -116,10 +118,60 @@ fun SplashScreen(onContinue: () -> Unit) {
     }
 }
 
+/**
+ * A slow-rotating scalloped halo: the signature wavy-edge circle of
+ * Material 3 Expressive, drawn on Canvas with a cosine bump radius.
+ */
+@Composable
+fun ScallopHalo(
+    haloSize: Dp,
+    modifier: Modifier = Modifier,
+    alpha: Float = 1f,
+    bumps: Int = 10,
+    amplitude: Float = 0.06f
+) {
+    val transition = rememberInfiniteTransition(label = "scallopSpin")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 24000, easing = LinearEasing)
+        ),
+        label = "scallopAngle"
+    )
+    val accent = MaterialTheme.colorScheme.primary
+    Canvas(
+        modifier = modifier
+            .size(haloSize)
+            .graphicsLayer { this.alpha = alpha }
+    ) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val base = min(size.width, size.height) / 2f
+        val path = Path()
+        val steps = 240
+        for (i in 0..steps) {
+            val t = (i.toFloat() / steps) * 2f * Math.PI.toFloat()
+            val r = base * (1f + amplitude * cos(bumps * t))
+            val point = Offset(
+                center.x + r * cos(t),
+                center.y + r * sin(t)
+            )
+            if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        path.close()
+        rotate(degrees = angle, pivot = center) {
+            drawPath(path = path, color = accent.copy(alpha = 0.16f))
+        }
+        rotate(degrees = -angle * 0.6f, pivot = center) {
+            drawPath(path = path, color = accent.copy(alpha = 0.10f))
+        }
+    }
+}
+
 @Composable
 private fun IntroPane(onDone: () -> Unit) {
     val drawProgress = remember { Animatable(0f) }
-    val glowAlpha = remember { Animatable(0f) }
+    val haloAlpha = remember { Animatable(0f) }
     val wordProgress = remember { Animatable(0f) }
     val taglineAlpha = remember { Animatable(0f) }
     val lineProgress = remember { Animatable(0f) }
@@ -127,9 +179,8 @@ private fun IntroPane(onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         launch { drawProgress.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
         launch {
-            delay(250)
-            glowAlpha.animateTo(0.55f, tween(500))
-            glowAlpha.animateTo(0.18f, tween(700))
+            delay(200)
+            haloAlpha.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
         }
         launch {
             delay(450)
@@ -155,15 +206,15 @@ private fun IntroPane(onDone: () -> Unit) {
     ) {
         Spacer(modifier = Modifier.weight(1.2f))
         Box(contentAlignment = Alignment.Center) {
+            ScallopHalo(haloSize = 300.dp, alpha = haloAlpha.value)
             Box(
                 modifier = Modifier
                     .size(240.dp)
-                    .graphicsLayer { alpha = glowAlpha.value }
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                KovaIndigo.copy(alpha = 0.40f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
                                 Color.Transparent
                             )
                         )
@@ -202,9 +253,9 @@ private fun IntroPane(onDone: () -> Unit) {
             modifier = Modifier
                 .padding(horizontal = 64.dp)
                 .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+                .height(5.dp)
+                .clip(KovaCapsule)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f))
         ) {
             Box(
                 modifier = Modifier
@@ -212,10 +263,10 @@ private fun IntroPane(onDone: () -> Unit) {
                     .fillMaxHeight()
                     .graphicsLayer {
                         scaleX = lineProgress.value
-                        alpha = 0.9f
+                        alpha = 0.95f
                     }
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(KovaIndigo)
+                    .clip(KovaCapsule)
+                    .background(MaterialTheme.colorScheme.primary)
             )
         }
         Spacer(modifier = Modifier.height(44.dp))
@@ -264,16 +315,16 @@ private fun HeroPane(onContinue: () -> Unit) {
                 onClick = onContinue,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(26.dp),
+                    .height(64.dp),
+                shape = KovaCapsule,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = KovaIndigo,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.White
                 )
             ) {
                 Text(
                     text = stringResource(R.string.landing_cta),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -282,13 +333,17 @@ private fun HeroPane(onContinue: () -> Unit) {
     }
 }
 
+/**
+ * The brand hero: a tall gradient capsule tile holding the logo, floating
+ * over a rotating scalloped halo - the alarm-clock card energy of
+ * Material 3 Expressive, in Kova colors.
+ */
 @Composable
 private fun BrandPage(parallax: Float) {
-    // A slow breathing glow - calm presence, not a jumping logo.
     val glow = rememberInfiniteTransition(label = "brandGlow")
     val glowAlpha by glow.animateFloat(
-        initialValue = 0.16f,
-        targetValue = 0.34f,
+        initialValue = 0.18f,
+        targetValue = 0.38f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -302,28 +357,46 @@ private fun BrandPage(parallax: Float) {
             .graphicsLayer { translationX = parallax * -40f },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.weight(1.15f))
+        Spacer(modifier = Modifier.weight(1.0f))
         Box(contentAlignment = Alignment.Center) {
+            ScallopHalo(haloSize = 320.dp, alpha = 0.9f)
             Box(
                 modifier = Modifier
-                    .size(230.dp)
-                    .graphicsLayer { alpha = glowAlpha }
-                    .clip(CircleShape)
+                    .fillMaxWidth()
+                    .padding(horizontal = 36.dp)
+                    .height(340.dp)
+                    .clip(RoundedCornerShape(56.dp))
                     .background(
-                        Brush.radialGradient(
+                        Brush.linearGradient(
                             colors = listOf(
-                                KovaIndigo.copy(alpha = 0.55f),
-                                Color.Transparent
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(210.dp)
+                        .graphicsLayer { alpha = glowAlpha }
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.5f), Color.Transparent)
                             )
                         )
-                    )
-            )
-            KovaLogo(logoSize = 140.dp)
+                )
+                KovaLogo(logoSize = 150.dp)
+            }
         }
         Spacer(modifier = Modifier.height(28.dp))
         Text(
             text = stringResource(R.string.landing_page1_title),
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -357,6 +430,11 @@ private fun PrivacyPage(parallax: Float) {
     )
 }
 
+/**
+ * Feature hero: the illustration sits inside an expressive extra-large
+ * squircle filled with the accent container color, and a capsule chip
+ * introduces the page title.
+ */
 @Composable
 private fun HeroPage(
     illustrationRes: Int,
@@ -368,28 +446,46 @@ private fun HeroPage(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.weight(1.15f))
-        Image(
-            painter = painterResource(illustrationRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
+        Spacer(modifier = Modifier.weight(1.0f))
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
-                .graphicsLayer {
-                    translationX = parallax * -56f
-                    alpha = 1f - (abs(parallax) * 0.35f).coerceAtMost(0.6f)
-                }
-        )
-        Spacer(modifier = Modifier.height(28.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.graphicsLayer { translationX = parallax * -28f }
-        )
-        Spacer(modifier = Modifier.height(10.dp))
+                .padding(horizontal = 36.dp)
+                .height(340.dp)
+                .graphicsLayer { translationX = parallax * -56f }
+                .clip(RoundedCornerShape(56.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+            contentAlignment = Alignment.Center
+        ) {
+            ScallopHalo(haloSize = 240.dp, alpha = 0.55f)
+            Image(
+                painter = painterResource(illustrationRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .graphicsLayer {
+                        alpha = 1f - (abs(parallax) * 0.35f).coerceAtMost(0.6f)
+                    }
+            )
+        }
+        Spacer(modifier = Modifier.height(26.dp))
+        Box(
+            modifier = Modifier
+                .clip(KovaCapsule)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.graphicsLayer { translationX = parallax * -28f }
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = caption,
             style = MaterialTheme.typography.bodyMedium,
@@ -411,21 +507,18 @@ private fun PageIndicator(currentPage: Int, pageCount: Int) {
     ) {
         repeat(pageCount) { index ->
             val width by animateDpAsState(
-                targetValue = if (index == currentPage) 24.dp else 8.dp,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
+                targetValue = if (index == currentPage) 26.dp else 8.dp,
+                animationSpec = expressiveSpring(),
                 label = "indicatorWidth"
             )
             Box(
                 modifier = Modifier
-                    .height(8.dp)
+                    .height(9.dp)
                     .width(width)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(KovaCapsule)
                     .background(
                         if (index == currentPage) {
-                            KovaIndigo
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                         }
@@ -452,9 +545,9 @@ fun KovaLogo(logoSize: Dp, modifier: Modifier = Modifier, drawFraction: Float = 
             val corner = d * 0.24f
             val tile = Path().apply {
                 addRoundRect(
-                    RoundRect(
-                        rect = Rect(0f, 0f, d, d),
-                        cornerRadius = CornerRadius(corner, corner)
+                    androidx.compose.ui.geometry.RoundRect(
+                        rect = androidx.compose.ui.geometry.Rect(0f, 0f, d, d),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner)
                     )
                 )
             }
@@ -476,7 +569,7 @@ fun KovaLogo(logoSize: Dp, modifier: Modifier = Modifier, drawFraction: Float = 
                         color = Color.White.copy(alpha = 0.18f),
                         topLeft = Offset(d * 0.02f, d * 0.02f),
                         size = Size(d * 0.42f, d * 0.14f),
-                        cornerRadius = CornerRadius(d * 0.07f, d * 0.07f)
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(d * 0.07f, d * 0.07f)
                     )
                 }
             }

@@ -57,7 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kova.app.data.NoteAttachments
 import com.kova.app.data.NoteEntity
-import com.kova.app.ui.theme.KovaIndigo
+import com.kova.app.ui.theme.KovaCapsule
 import com.kova.app.ui.theme.NotePalette
 import com.kova.app.ui.theme.OnNoteColor
 import com.kova.app.ui.theme.noteContainerColor
@@ -109,8 +109,11 @@ fun NoteCard(
 
     Card(
         modifier = modifier.pressScale(pressed),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = container)
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = container),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isPastel) 0.dp else 1.dp
+        )
     ) {
         Column(
             modifier = Modifier
@@ -132,7 +135,7 @@ fun NoteCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(20.dp))
                 )
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -187,13 +190,19 @@ fun NoteCard(
                 )
             }
             if (audioClips.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(KovaCapsule)
+                        .background(content.copy(alpha = 0.08f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Mic,
                         contentDescription = null,
                         tint = subtle,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -204,19 +213,25 @@ fun NoteCard(
                 }
             }
             if (note.reminderAt > 0L) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(KovaCapsule)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
                         contentDescription = null,
-                        tint = KovaIndigo,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = formatReminder(note.reminderAt),
                         style = MaterialTheme.typography.labelMedium,
-                        color = KovaIndigo
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -346,24 +361,24 @@ private fun SheetActionRow(
     isError: Boolean = false,
     onClick: () -> Unit
 ) {
-    val accent = if (isError) MaterialTheme.colorScheme.error else KovaIndigo
+    val accent = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(60.dp)
+            .clip(KovaCapsule)
             .background(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
-                shape = RoundedCornerShape(12.dp)
+                shape = KovaCapsule
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(38.dp)
+                .clip(CircleShape)
                 .background(accent.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
@@ -425,7 +440,11 @@ private fun Swatch(
             .background(color)
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) KovaIndigo else MaterialTheme.colorScheme.outline,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
                 shape = CircleShape
             )
             .clickable { onSelected(index) }

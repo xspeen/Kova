@@ -10,4 +10,12 @@
     <string name="landing_page3_title">Private by design</string>
     <string name="landing_page3_caption">Your notes never leave this device. There is no account, no server, no exception.</string>
     <string name="landing_cta">Get started</string>
+
+    <string name="settings_customize">Customize</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_grid">Note grid</string>
+    <string name="settings_grid_comfortable">Comfortable</string>
+    <string name="settings_grid_compact">Compact</string>
+    <string name="settings_motion">Expressive motion</string>
+    <string name="settings_motion_summary">Springy, physical animations</string>
 </resources>

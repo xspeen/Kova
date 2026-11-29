@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kova.app.ui.nav.KovaNavHost
 import com.kova.app.ui.theme.KovaTheme
+import com.kova.app.ui.theme.accentById
 import com.kova.app.viewmodel.NoteViewModel
 
 /**
@@ -26,7 +27,13 @@ class MainActivity : ComponentActivity() {
                 factory = NoteViewModel.factory(applicationContext)
             )
             val themeMode by viewModel.themeMode.collectAsState()
-            KovaTheme(themeMode = themeMode) {
+            val accent by viewModel.accentId.collectAsState()
+            val motionFull by viewModel.motionFull.collectAsState()
+            KovaTheme(
+                themeMode = themeMode,
+                accent = accentById(accent),
+                motionFull = motionFull
+            ) {
                 KovaNavHost(viewModel = viewModel)
             }
         }

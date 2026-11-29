@@ -37,6 +37,9 @@ class NoteViewModel(
     val query: StateFlow<String> = _query.asStateFlow()
 
     val themeMode: StateFlow<ThemeMode> = settingsStore.themeMode
+    val accentId: StateFlow<String> = settingsStore.accentId
+    val motionFull: StateFlow<Boolean> = settingsStore.motionFull
+    val gridColumns: StateFlow<Int> = settingsStore.gridColumns
 
     /**
      * True once the very first Room emission of the active-notes query has
@@ -74,6 +77,18 @@ class NoteViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         settingsStore.setThemeMode(mode)
+    }
+
+    fun setAccentId(id: String) {
+        settingsStore.setAccentId(id)
+    }
+
+    fun setMotionFull(full: Boolean) {
+        settingsStore.setMotionFull(full)
+    }
+
+    fun setGridColumns(columns: Int) {
+        settingsStore.setGridColumns(columns)
     }
 
     fun observeNote(id: Long): Flow<NoteEntity?> = repository.observeNote(id)

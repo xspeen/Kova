@@ -1,6 +1,10 @@
 package com.kova.app.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -37,8 +42,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import com.kova.app.ui.theme.AccentOption
+import com.kova.app.ui.theme.KovaAccents
 import com.kova.app.ui.theme.ThemeMode
 import com.kova.app.viewmodel.NoteViewModel
 
@@ -49,6 +63,9 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
+    val accentId by viewModel.accentId.collectAsState()
+    val motionFull by viewModel.motionFull.collectAsState()
+    val gridColumns by viewModel.gridColumns.collectAsState()
     var showClearDataDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -77,6 +94,74 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            SectionLabel("Customize")
+            SettingCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "Accent color",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        KovaAccents.forEach { option ->
+                            AccentSwatch(
+                                option = option,
+                                selected = accentId == option.id,
+                                onSelected = { viewModel.setAccentId(option.id) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = "Note grid",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = gridColumns <= 2,
+                            onClick = { viewModel.setGridColumns(2) },
+                            label = { Text(text = "Comfortable") }
+                        )
+                        FilterChip(
+                            selected = gridColumns >= 3,
+                            onClick = { viewModel.setGridColumns(3) },
+                            label = { Text(text = "Compact") }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Expressive motion",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Springy, physical animations",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = motionFull,
+                            onCheckedChange = { viewModel.setMotionFull(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             SectionLabel("Appearance")
             SettingCard {
                 ThemeMode.entries.forEach { mode ->
@@ -153,7 +238,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Version 1.0.2",
+                        text = "Version 1.0.3",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -225,5 +310,48 @@ private fun ThemeOptionRow(
         RadioButton(selected = selected, onClick = onSelect)
         Spacer(modifier = Modifier.width(8.dp))
         Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/**
+ * One selectable accent swatch: a circle filled with the accent's gradient,
+ * ringed in the current accent when active, with a check mark.
+ */
+@Composable
+private fun AccentSwatch(
+    option: AccentOption,
+    selected: Boolean,
+    onSelected: () -> Unit
+) {
+    val ring = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(option.lightPrimary, option.darkContainer)
+                )
+            )
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = ring,
+                shape = CircleShape
+            )
+            .clickable(onClick = onSelected)
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Accent ${option.label} selected",
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }

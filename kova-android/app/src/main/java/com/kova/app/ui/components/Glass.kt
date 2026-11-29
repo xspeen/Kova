@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.kova.app.ui.theme.KovaIndigo
 
 /**
  * Liquid-glass surface: a translucent frosted fill with a hairline gradient
@@ -73,6 +72,7 @@ fun AmbientBackdrop(modifier: Modifier = Modifier, intensity: Float = 1f) {
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val baseAlpha = if (isDark) 0.30f else 0.22f
+    val accentColor = MaterialTheme.colorScheme.primary
 
     Canvas(
         modifier = modifier
@@ -85,7 +85,7 @@ fun AmbientBackdrop(modifier: Modifier = Modifier, intensity: Float = 1f) {
                 size.height * (0.22f + 0.06f * drift)
             ),
             radius = size.minDimension * 0.42f,
-            color = KovaIndigo.copy(alpha = baseAlpha * intensity)
+            color = accentColor.copy(alpha = baseAlpha * intensity)
         )
         drawBlob(
             center = Offset(
