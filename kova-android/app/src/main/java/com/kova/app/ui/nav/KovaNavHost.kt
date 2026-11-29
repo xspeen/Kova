@@ -51,7 +51,7 @@ fun KovaNavHost(
             route = Routes.SPLASH,
             exitTransition = {
                 fadeOut(animationSpec = tween(320)) +
-                    slideInVertically(animationSpec = tween(320)) { -it / 8 }
+                    slideOutVertically(animationSpec = tween(320)) { it / 8 }
             }
         ) {
             SplashScreen(

@@ -6,6 +6,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -244,7 +245,7 @@ fun NoteEditorScreen(
     LaunchedEffect(initialized) {
         if (!initialized || noteId > 0L) return@LaunchedEffect
         when (createType) {
-            "image" -> photoPickerLauncher.launch(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            "image" -> photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             "drawing" -> showDrawing = true
             "reminder" -> showDatePicker = true
             "voice" -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -579,7 +580,7 @@ fun NoteEditorScreen(
             ) {
                 IconButton(
                     onClick = {
-                        photoPickerLauncher.launch(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
                 ) {
                     Icon(
