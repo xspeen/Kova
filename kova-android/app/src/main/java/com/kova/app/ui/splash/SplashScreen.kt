@@ -1,6 +1,9 @@
 package com.kova.app.ui.splash
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -9,6 +12,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -35,7 +42,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,23 +69,166 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.kova.app.R
+import com.kova.app.ui.components.AmbientBackdrop
 import com.kova.app.ui.theme.KovaIndigo
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
- * Landing experience: a full-screen, edge-to-edge swipeable hero pager with
- * three pages (brand, library, privacy), an animated page indicator and a
- * single "Get started" action.
+ * Landing experience, in two phases:
+ *  1. Intro - the Kova tile draws its "K" stroke by stroke while the glow
+ *     blooms behind it, the wordmark letters cascade in and the tagline
+ *     fades up. No jumping, no bouncing - just one confident reveal.
+ *  2. Hero - a full-screen, edge-to-edge swipeable pager (brand, library,
+ *     privacy) with parallax illustrations and an animated page indicator.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SplashScreen(onContinue: () -> Unit) {
+    var phase by remember { mutableIntStateOf(0) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        AmbientBackdrop(modifier = Modifier.matchParentSize(), intensity = 0.85f)
+        AnimatedContent(
+            targetState = phase,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(420)) +
+                    scaleIn(
+                        initialScale = 0.97f,
+                        animationSpec = tween(420)
+                    )) togetherWith fadeOut(animationSpec = tween(300))
+            },
+            label = "splashPhase"
+        ) { current ->
+            when (current) {
+                0 -> IntroPane(onDone = { phase = 1 })
+                else -> HeroPane(onContinue = onContinue)
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntroPane(onDone: () -> Unit) {
+    val drawProgress = remember { Animatable(0f) }
+    val glowAlpha = remember { Animatable(0f) }
+    val wordProgress = remember { Animatable(0f) }
+    val taglineAlpha = remember { Animatable(0f) }
+    val lineProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        launch { drawProgress.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+        launch {
+            delay(250)
+            glowAlpha.animateTo(0.55f, tween(500))
+            glowAlpha.animateTo(0.18f, tween(700))
+        }
+        launch {
+            delay(450)
+            wordProgress.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        }
+        launch {
+            delay(950)
+            taglineAlpha.animateTo(1f, tween(420))
+        }
+        launch {
+            lineProgress.animateTo(1f, tween(1750, easing = LinearEasing))
+        }
+        delay(1800)
+        onDone()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.weight(1.2f))
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(240.dp)
+                    .graphicsLayer { alpha = glowAlpha.value }
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                KovaIndigo.copy(alpha = 0.40f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            KovaLogo(logoSize = 132.dp, drawFraction = drawProgress.value)
+        }
+        Spacer(modifier = Modifier.height(30.dp))
+        Row {
+            "Kova".forEachIndexed { index, char ->
+                val letterAlpha = ((wordProgress.value * 4f) - index).coerceIn(0f, 1f)
+                Text(
+                    text = char.toString(),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = letterAlpha
+                        translationY = (1f - letterAlpha) * 30f
+                    }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.tagline),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.graphicsLayer {
+                alpha = taglineAlpha.value
+                translationY = (1f - taglineAlpha.value) * 16f
+            }
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 64.dp)
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleX = lineProgress.value
+                        alpha = 0.9f
+                    }
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(KovaIndigo)
+            )
+        }
+        Spacer(modifier = Modifier.height(44.dp))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HeroPane(onContinue: () -> Unit) {
     val pagerState = rememberPagerState(initialPage = 0) { 3 }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
         HorizontalPager(
@@ -83,10 +237,12 @@ fun SplashScreen(onContinue: () -> Unit) {
                 .fillMaxWidth()
                 .weight(1f)
         ) { page ->
+            val offset = (pagerState.currentPage - page) +
+                pagerState.currentPageOffsetFraction
             when (page) {
-                0 -> BrandPage()
-                1 -> LibraryPage()
-                else -> PrivacyPage()
+                0 -> BrandPage(parallax = offset)
+                1 -> LibraryPage(parallax = offset)
+                else -> PrivacyPage(parallax = offset)
             }
         }
 
@@ -126,20 +282,23 @@ fun SplashScreen(onContinue: () -> Unit) {
 }
 
 @Composable
-private fun BrandPage() {
-    val transition = rememberInfiniteTransition(label = "brandFloat")
-    val bob by transition.animateFloat(
-        initialValue = -8f,
-        targetValue = 8f,
+private fun BrandPage(parallax: Float) {
+    // A slow breathing glow - calm presence, not a jumping logo.
+    val glow = rememberInfiniteTransition(label = "brandGlow")
+    val glowAlpha by glow.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.34f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "brandBob"
+        label = "brandGlowAlpha"
     )
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationX = parallax * -40f },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.weight(1.15f))
@@ -147,20 +306,18 @@ private fun BrandPage() {
             Box(
                 modifier = Modifier
                     .size(230.dp)
+                    .graphicsLayer { alpha = glowAlpha }
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                KovaIndigo.copy(alpha = 0.22f),
+                                KovaIndigo.copy(alpha = 0.55f),
                                 Color.Transparent
                             )
                         )
                     )
             )
-            KovaLogo(
-                logoSize = 140.dp,
-                modifier = Modifier.graphicsLayer { translationY = bob }
-            )
+            KovaLogo(logoSize = 140.dp)
         }
         Spacer(modifier = Modifier.height(28.dp))
         Text(
@@ -180,20 +337,22 @@ private fun BrandPage() {
 }
 
 @Composable
-private fun LibraryPage() {
+private fun LibraryPage(parallax: Float) {
     HeroPage(
         illustrationRes = R.drawable.ill_library,
         title = stringResource(R.string.landing_page2_title),
-        caption = stringResource(R.string.landing_page2_caption)
+        caption = stringResource(R.string.landing_page2_caption),
+        parallax = parallax
     )
 }
 
 @Composable
-private fun PrivacyPage() {
+private fun PrivacyPage(parallax: Float) {
     HeroPage(
         illustrationRes = R.drawable.ill_privacy,
         title = stringResource(R.string.landing_page3_title),
-        caption = stringResource(R.string.landing_page3_caption)
+        caption = stringResource(R.string.landing_page3_caption),
+        parallax = parallax
     )
 }
 
@@ -201,7 +360,8 @@ private fun PrivacyPage() {
 private fun HeroPage(
     illustrationRes: Int,
     title: String,
-    caption: String
+    caption: String,
+    parallax: Float
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -215,13 +375,18 @@ private fun HeroPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(260.dp)
+                .graphicsLayer {
+                    translationX = parallax * -56f
+                    alpha = 1f - (abs(parallax) * 0.35f).coerceAtMost(0.6f)
+                }
         )
         Spacer(modifier = Modifier.height(28.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.graphicsLayer { translationX = parallax * -28f }
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
@@ -229,7 +394,9 @@ private fun HeroPage(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 40.dp)
+            modifier = Modifier
+                .padding(horizontal = 40.dp)
+                .graphicsLayer { translationX = parallax * -20f }
         )
         Spacer(modifier = Modifier.weight(1f))
     }
@@ -270,10 +437,11 @@ private fun PageIndicator(currentPage: Int, pageCount: Int) {
 /**
  * The Kova logo: a rounded tile filled with the brand diagonal gradient, a
  * subtle top-left highlight streak, a white "K" drawn with rounded strokes
- * and a small accent dot. Drawn entirely with Canvas.
+ * and a small accent dot. Drawn entirely with Canvas. [drawFraction] lets
+ * the splash intro reveal the "K" stroke by stroke (0 = nothing, 1 = done).
  */
 @Composable
-fun KovaLogo(logoSize: Dp, modifier: Modifier = Modifier) {
+fun KovaLogo(logoSize: Dp, modifier: Modifier = Modifier, drawFraction: Float = 1f) {
     Box(
         modifier = modifier.size(logoSize),
         contentAlignment = Alignment.Center
@@ -314,32 +482,42 @@ fun KovaLogo(logoSize: Dp, modifier: Modifier = Modifier) {
             val stroke = d * 0.08f
             val cap = StrokeCap.Round
             val stemX = d * 0.34f
-            drawLine(
-                color = Color.White,
-                start = Offset(stemX, d * 0.26f),
-                end = Offset(stemX, d * 0.74f),
-                strokeWidth = stroke,
-                cap = cap
+            val fraction = drawFraction.coerceIn(0f, 1f)
+            val strokes = listOf(
+                Offset(stemX, d * 0.26f) to Offset(stemX, d * 0.74f),
+                Offset(stemX, d * 0.5f) to Offset(d * 0.62f, d * 0.28f),
+                Offset(stemX, d * 0.5f) to Offset(d * 0.62f, d * 0.72f)
             )
-            drawLine(
-                color = Color.White,
-                start = Offset(stemX, d * 0.5f),
-                end = Offset(d * 0.62f, d * 0.28f),
-                strokeWidth = stroke,
-                cap = cap
+            val windows = listOf(
+                0f to 0.42f,
+                0.42f to 0.70f,
+                0.70f to 1f
             )
-            drawLine(
-                color = Color.White,
-                start = Offset(stemX, d * 0.5f),
-                end = Offset(d * 0.62f, d * 0.72f),
-                strokeWidth = stroke,
-                cap = cap
-            )
-            drawCircle(
-                color = Color.White,
-                radius = d * 0.03f,
-                center = Offset(d * 0.67f, d * 0.71f)
-            )
+            strokes.forEachIndexed { index, (from, to) ->
+                val windowStart = windows[index].first
+                val windowEnd = windows[index].second
+                val local =
+                    ((fraction - windowStart) / (windowEnd - windowStart)).coerceIn(0f, 1f)
+                if (local > 0f) {
+                    drawLine(
+                        color = Color.White,
+                        start = from,
+                        end = Offset(
+                            lerp(from.x, to.x, local),
+                            lerp(from.y, to.y, local)
+                        ),
+                        strokeWidth = stroke,
+                        cap = cap
+                    )
+                }
+            }
+            if (fraction >= 0.999f) {
+                drawCircle(
+                    color = Color.White,
+                    radius = d * 0.03f,
+                    center = Offset(d * 0.67f, d * 0.71f)
+                )
+            }
         }
     }
 }
