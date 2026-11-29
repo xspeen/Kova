@@ -17,13 +17,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.RestoreFromTrash
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
@@ -52,16 +55,26 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kova.app.data.NoteAttachments
 import com.kova.app.data.NoteEntity
 import com.kova.app.ui.theme.KovaIndigo
 import com.kova.app.ui.theme.NotePalette
 import com.kova.app.ui.theme.OnNoteColor
 import com.kova.app.ui.theme.noteContainerColor
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val reminderFormat = SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault())
+
+private fun formatReminder(epochMs: Long): String = reminderFormat.format(Date(epochMs))
 
 /**
  * A colored, Keep-style note card. Long-press or the overflow button opens a
  * bottom sheet with pin/unpin, archive/unarchive, export, color change and
  * delete actions. In trash the sheet offers restore and delete-forever.
+ * Shows an attachment thumbnail, voice-note badge and reminder chip when
+ * present.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +104,9 @@ fun NoteCard(
     val content = if (isPastel) OnNoteColor else MaterialTheme.colorScheme.onSurface
     val subtle = content.copy(alpha = 0.72f)
 
+    val firstImage = remember(note.attachments) { NoteAttachments.firstImage(note.attachments) }
+    val audioClips = remember(note.attachments) { NoteAttachments.audioClips(note.attachments) }
+
     Card(
         modifier = modifier.pressScale(pressed),
         shape = RoundedCornerShape(16.dp),
@@ -109,6 +125,17 @@ fun NoteCard(
                 )
                 .padding(14.dp)
         ) {
+            if (firstImage != null) {
+                AttachmentImage(
+                    path = firstImage.path,
+                    contentDescription = "Note attachment",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             if (note.label.isNotBlank()) {
                 Text(
                     text = note.label,
@@ -158,6 +185,40 @@ fun NoteCard(
                     maxLines = 8,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (audioClips.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        tint = subtle,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Voice note · ${audioClips.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = subtle
+                    )
+                }
+            }
+            if (note.reminderAt > 0L) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = null,
+                        tint = KovaIndigo,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = formatReminder(note.reminderAt),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = KovaIndigo
+                    )
+                }
             }
         }
     }
