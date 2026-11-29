@@ -12,17 +12,32 @@ android {
         applicationId = "com.kova.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
+        versionCode = 5
         versionName = "1.0.3"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("kova-release.keystore")
+            storePassword = "kova2026sign"
+            keyAlias = "kova"
+            keyPassword = "kova2026sign"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        debug {
+            // Same key as release so debug builds upgrade cleanly to release builds
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

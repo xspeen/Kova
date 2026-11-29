@@ -30,7 +30,7 @@ jobs:
       - name: Build debug APK
         run: gradle -p kova-android assembleDebug --no-daemon
 
-      - name: Build release APK (unsigned)
+      - name: Build release APK (signed)
         run: gradle -p kova-android assembleRelease --no-daemon
 
       - name: Upload debug APK artifact
@@ -43,7 +43,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kova-release-apk
-          path: kova-android/app/build/outputs/apk/release/app-release-unsigned.apk
+          path: kova-android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publish rolling "latest" release
         env:
@@ -51,7 +51,7 @@ jobs:
         run: |
           mkdir -p dist
           cp kova-android/app/build/outputs/apk/debug/app-debug.apk dist/Kova-1.0.3-debug.apk
-          cp kova-android/app/build/outputs/apk/release/app-release-unsigned.apk dist/Kova-1.0.3-release-unsigned.apk
+          cp kova-android/app/build/outputs/apk/release/app-release.apk dist/Kova-1.0.3-release.apk
           gh release view latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create latest \
               --repo "$GITHUB_REPOSITORY" \
@@ -60,12 +60,12 @@ jobs:
 
           **Kova — Your thoughts. Yours alone.**
 
-          - \`Kova-1.0.3-debug.apk\` — debug build, install directly on Android 8.0+
-          - \`Kova-1.0.3-release-unsigned.apk\` — optimized release build (unsigned, sideload)
+          - \`Kova-1.0.3-release.apk\` — **recommended**: optimized, properly signed release build. If a previous Kova build is installed, uninstall it once first, then install this.
+          - \`Kova-1.0.3-debug.apk\` — debug build signed with the same key, so it can upgrade to the release build.
 
           Kova is fully offline: no INTERNET permission, no ads, no tracking. Every release here is rebuilt automatically on every commit, so this page always carries the newest APK." \
               --latest
-          gh release upload latest dist/Kova-1.0.3-debug.apk dist/Kova-1.0.3-release-unsigned.apk --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload latest dist/Kova-1.0.3-debug.apk dist/Kova-1.0.3-release.apk --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Release APK on version tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -73,6 +73,6 @@ jobs:
         with:
           files: |
             kova-android/app/build/outputs/apk/debug/app-debug.apk
-            kova-android/app/build/outputs/apk/release/app-release-unsigned.apk
+            kova-android/app/build/outputs/apk/release/app-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
