@@ -3,9 +3,21 @@ package com.kova.app.ui.home
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +27,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.outlined.Archive
@@ -27,10 +42,15 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
@@ -63,16 +83,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kova.app.data.NoteEntity
+import com.kova.app.ui.components.AmbientBackdrop
 import com.kova.app.ui.components.EmptyState
 import com.kova.app.ui.components.NoteCard
 import com.kova.app.ui.components.SkeletonNoteGrid
+import com.kova.app.ui.components.liquidGlass
 import com.kova.app.ui.splash.KovaLogo
+import com.kova.app.ui.theme.KovaIndigo
 import com.kova.app.viewmodel.NoteViewModel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -85,14 +109,27 @@ enum class HomeSection(val title: String) {
     TRASH("Trash")
 }
 
+/** One option in the expanding plus-button create menu. */
+private data class CreateOption(val type: String, val label: String, val icon: ImageVector)
+
+private val createOptions = listOf(
+    CreateOption("text", "New note", Icons.Rounded.Edit),
+    CreateOption("reminder", "Reminder", Icons.Outlined.Notifications),
+    CreateOption("image", "Image note", Icons.Outlined.Image),
+    CreateOption("drawing", "Drawing", Icons.Rounded.Brush),
+    CreateOption("voice", "Voice note", Icons.Rounded.Mic)
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: NoteViewModel,
     onEditNote: (Long) -> Unit,
+    onCreateNote: (String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var section by rememberSaveable { mutableStateOf(HomeSection.NOTES) }
+    var createMenuOpen by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -180,12 +217,6 @@ fun HomeScreen(
         }
     }
 
-    val notes: List<NoteEntity> = when (section) {
-        HomeSection.NOTES -> activeNotes
-        HomeSection.ARCHIVE -> archivedNotes
-        HomeSection.TRASH -> trashedNotes
-    }
-
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -193,6 +224,7 @@ fun HomeScreen(
                 currentSection = section,
                 onSectionSelected = { selected ->
                     section = selected
+                    createMenuOpen = false
                     scope.launch { drawerState.close() }
                 },
                 onSettingsSelected = {
@@ -217,159 +249,158 @@ fun HomeScreen(
             )
         }
     ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = "Open navigation drawer"
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            AmbientBackdrop(modifier = Modifier.matchParentSize(), intensity = 0.6f)
+            Scaffold(
+                containerColor = Color.Transparent,
+                topBar = {
+                    TopAppBar(
+                        modifier = Modifier.liquidGlass(shape = RectangleShape),
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Menu,
+                                    contentDescription = "Open navigation drawer"
+                                )
+                            }
+                        },
+                        title = {
+                            TextField(
+                                value = query,
+                                onValueChange = viewModel::setQuery,
+                                placeholder = {
+                                    Text(
+                                        text = "Search notes",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    disabledIndicatorColor = Color.Transparent
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        }
-                    },
-                    title = {
-                        TextField(
-                            value = query,
-                            onValueChange = viewModel::setQuery,
-                            placeholder = {
-                                Text(
-                                    text = "Search notes",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                disabledContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                disabledIndicatorColor = Color.Transparent
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                        },
+                        actions = {
+                            if (section == HomeSection.TRASH && trashedNotes.isNotEmpty()) {
+                                IconButton(onClick = { showEmptyTrashDialog = true }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteSweep,
+                                        contentDescription = "Empty trash"
+                                    )
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent
                         )
-                    },
-                    actions = {
-                        if (section == HomeSection.TRASH && trashedNotes.isNotEmpty()) {
-                            IconButton(onClick = { showEmptyTrashDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DeleteSweep,
-                                    contentDescription = "Empty trash"
+                    )
+                },
+                floatingActionButton = {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        createOptions.forEach { option ->
+                            AnimatedVisibility(
+                                visible = createMenuOpen,
+                                enter = scaleIn(
+                                    initialScale = 0.6f,
+                                    animationSpec = tween(220)
+                                ) + fadeIn(tween(220)),
+                                exit = scaleOut(tween(150)) + fadeOut(tween(150))
+                            ) {
+                                CreateMenuPill(
+                                    label = option.label,
+                                    icon = option.icon,
+                                    onClick = {
+                                        createMenuOpen = false
+                                        onCreateNote(option.type)
+                                    }
                                 )
                             }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                )
-            },
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = { onEditNote(-1L) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Create note"
-                    )
-                }
-            }
-        ) { padding ->
-            val searchActive = query.isNotBlank() && section == HomeSection.NOTES
-            when {
-                !isReady -> SkeletonNoteGrid(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                )
-                notes.isEmpty() && searchActive -> EmptyState(
-                    icon = Icons.Outlined.SearchOff,
-                    title = "No results",
-                    message = "Nothing matches \"$query\".",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                )
-                notes.isEmpty() -> EmptyState(
-                    icon = when (section) {
-                        HomeSection.NOTES -> Icons.AutoMirrored.Filled.Notes
-                        HomeSection.ARCHIVE -> Icons.Outlined.Archive
-                        HomeSection.TRASH -> Icons.Outlined.Delete
-                    },
-                    title = when (section) {
-                        HomeSection.NOTES -> "No notes yet"
-                        HomeSection.ARCHIVE -> "Nothing archived"
-                        HomeSection.TRASH -> "Trash is empty"
-                    },
-                    message = when (section) {
-                        HomeSection.NOTES ->
-                            "Tap the plus button to capture your first thought."
-                        HomeSection.ARCHIVE ->
-                            "Archived notes rest here, out of the way but never lost."
-                        HomeSection.TRASH ->
-                            "Deleted notes wait here until you remove them forever."
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                )
-                else -> LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 12.dp,
-                        bottom = 96.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalItemSpacing = 12.dp,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                ) {
-                    itemsIndexed(
-                        items = notes,
-                        key = { _, note -> note.id }
-                    ) { index, note ->
-                        StaggeredAppear(index = index) {
-                            NoteCard(
-                                note = note,
-                                inTrash = section == HomeSection.TRASH,
-                                inArchive = section == HomeSection.ARCHIVE,
-                                onOpen = { onEditNote(note.id) },
-                                onTogglePin = { viewModel.togglePin(note) },
-                                onToggleArchive = { viewModel.toggleArchive(note) },
-                                onDelete = { viewModel.moveToTrash(note) },
-                                onDeleteForever = { viewModel.deleteForever(note) },
-                                onRestore = { viewModel.restoreFromTrash(note) },
-                                onColorChange = { colorIndex ->
-                                    viewModel.saveNote(
-                                        existing = note,
-                                        title = note.title,
-                                        body = note.body,
-                                        colorIndex = colorIndex,
-                                        isPinned = note.isPinned
-                                    )
-                                },
-                                onExport = {
-                                    exportTarget = note
-                                    exportNoteLauncher.launch("kova-note.json")
+                        FloatingActionButton(
+                            onClick = { createMenuOpen = !createMenuOpen },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.graphicsLayer {
+                                rotationZ = if (createMenuOpen) 45f else 0f
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = if (createMenuOpen) {
+                                    "Close create menu"
+                                } else {
+                                    "Open create menu"
                                 }
                             )
                         }
                     }
+                }
+            ) { padding ->
+                AnimatedContent(
+                    targetState = section,
+                    transitionSpec = {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val direction = if (forward) 1 else -1
+                        (slideInHorizontally(animationSpec = tween(300)) { full ->
+                            direction * full / 6
+                        } + fadeIn(tween(300))) togetherWith
+                            (slideOutHorizontally(animationSpec = tween(300)) { full ->
+                                -direction * full / 6
+                            } + fadeOut(tween(300)))
+                    },
+                    label = "homeSection"
+                ) { activeSection ->
+                    val notes: List<NoteEntity> = when (activeSection) {
+                        HomeSection.NOTES -> activeNotes
+                        HomeSection.ARCHIVE -> archivedNotes
+                        HomeSection.TRASH -> trashedNotes
+                    }
+                    SectionBody(
+                        section = activeSection,
+                        notes = notes,
+                        query = query,
+                        isReady = isReady,
+                        contentPadding = padding,
+                        onEditNote = onEditNote,
+                        viewModel = viewModel,
+                        onExportNote = {
+                            exportTarget = it
+                            exportNoteLauncher.launch("kova-note.json")
+                        }
+                    )
+                }
+                if (createMenuOpen) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.25f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { createMenuOpen = false }
+                    )
                 }
             }
         }
@@ -399,6 +430,102 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SectionBody(
+    section: HomeSection,
+    notes: List<NoteEntity>,
+    query: String,
+    isReady: Boolean,
+    contentPadding: PaddingValues,
+    onEditNote: (Long) -> Unit,
+    viewModel: NoteViewModel,
+    onExportNote: (NoteEntity) -> Unit
+) {
+    val searchActive = query.isNotBlank() && section == HomeSection.NOTES
+    when {
+        !isReady -> SkeletonNoteGrid(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+        )
+        notes.isEmpty() && searchActive -> EmptyState(
+            icon = Icons.Outlined.SearchOff,
+            title = "No results",
+            message = "Nothing matches \"$query\".",
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+        )
+        notes.isEmpty() -> EmptyState(
+            icon = when (section) {
+                HomeSection.NOTES -> Icons.AutoMirrored.Filled.Notes
+                HomeSection.ARCHIVE -> Icons.Outlined.Archive
+                HomeSection.TRASH -> Icons.Outlined.Delete
+            },
+            title = when (section) {
+                HomeSection.NOTES -> "No notes yet"
+                HomeSection.ARCHIVE -> "Nothing archived"
+                HomeSection.TRASH -> "Trash is empty"
+            },
+            message = when (section) {
+                HomeSection.NOTES ->
+                    "Tap the plus button to capture your first thought."
+                HomeSection.ARCHIVE ->
+                    "Archived notes rest here, out of the way but never lost."
+                HomeSection.TRASH ->
+                    "Deleted notes wait here until you remove them forever."
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+        )
+        else -> LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(2),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = 12.dp,
+                bottom = 96.dp
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalItemSpacing = 12.dp,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+        ) {
+            itemsIndexed(
+                items = notes,
+                key = { _, note -> note.id }
+            ) { index, note ->
+                StaggeredAppear(index = index) {
+                    NoteCard(
+                        note = note,
+                        inTrash = section == HomeSection.TRASH,
+                        inArchive = section == HomeSection.ARCHIVE,
+                        onOpen = { onEditNote(note.id) },
+                        onTogglePin = { viewModel.togglePin(note) },
+                        onToggleArchive = { viewModel.toggleArchive(note) },
+                        onDelete = { viewModel.moveToTrash(note) },
+                        onDeleteForever = { viewModel.deleteForever(note) },
+                        onRestore = { viewModel.restoreFromTrash(note) },
+                        onColorChange = { colorIndex ->
+                            viewModel.saveNote(
+                                existing = note,
+                                title = note.title,
+                                body = note.body,
+                                colorIndex = colorIndex,
+                                isPinned = note.isPinned
+                            )
+                        },
+                        onExport = { onExportNote(note) }
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
  * Card entrance animation: each card fades in and slides up with a small
  * per-index delay, producing a staggered cascade on first appearance.
@@ -413,13 +540,42 @@ private fun StaggeredAppear(index: Int, content: @Composable () -> Unit) {
             animationSpec = tween(durationMillis = 260)
         )
     }
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier = Modifier.graphicsLayer {
             alpha = progress.value
             translationY = (1f - progress.value) * 40f
         }
     ) {
         content()
+    }
+}
+
+/** A liquid-glass pill for one create-menu option. */
+@Composable
+private fun CreateMenuPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .liquidGlass(shape = RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = KovaIndigo,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 

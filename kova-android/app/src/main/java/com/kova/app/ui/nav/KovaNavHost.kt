@@ -3,7 +3,6 @@ package com.kova.app.ui.nav
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -25,10 +24,11 @@ import com.kova.app.viewmodel.NoteViewModel
 object Routes {
     const val SPLASH = "splash"
     const val HOME = "home"
-    const val EDITOR = "editor/{id}"
+    const val EDITOR = "editor/{id}?type={type}"
     const val SETTINGS = "settings"
 
-    fun editor(noteId: Long): String = "editor/$noteId"
+    fun editor(noteId: Long, type: String = "text"): String =
+        "editor/$noteId?type=$type"
 }
 
 @Composable
@@ -49,7 +49,10 @@ fun KovaNavHost(
     ) {
         composable(
             route = Routes.SPLASH,
-            exitTransition = { fadeOut(animationSpec = tween(220)) }
+            exitTransition = {
+                fadeOut(animationSpec = tween(320)) +
+                    slideInVertically(animationSpec = tween(320)) { -it / 8 }
+            }
         ) {
             SplashScreen(
                 onContinue = {
@@ -63,16 +66,13 @@ fun KovaNavHost(
         composable(
             route = Routes.HOME,
             enterTransition = {
-                fadeIn(animationSpec = tween(320)) +
-                    scaleIn(
-                        animationSpec = tween(320),
-                        initialScale = 1.08f
-                    )
+                fadeIn(animationSpec = tween(320))
             }
         ) {
             HomeScreen(
                 viewModel = viewModel,
                 onEditNote = { noteId -> navController.navigate(Routes.editor(noteId)) },
+                onCreateNote = { type -> navController.navigate(Routes.editor(-1L, type)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) }
             )
         }
@@ -83,29 +83,33 @@ fun KovaNavHost(
                 navArgument("id") {
                     type = NavType.LongType
                     defaultValue = -1L
+                },
+                navArgument("type") {
+                    type = NavType.StringType
+                    defaultValue = "text"
                 }
             ),
             enterTransition = {
-                fadeIn(animationSpec = tween(260)) +
-                    slideInVertically(
-                        animationSpec = tween(260),
-                        initialOffsetY = { it / 6 }
-                    )
+                slideInVertically(
+                    animationSpec = tween(320),
+                    initialOffsetY = { it }
+                ) + fadeIn(animationSpec = tween(220))
             },
             exitTransition = { fadeOut(animationSpec = tween(220)) },
             popEnterTransition = { fadeIn(animationSpec = tween(260)) },
             popExitTransition = {
-                fadeOut(animationSpec = tween(260)) +
-                    slideOutVertically(
-                        animationSpec = tween(260),
-                        targetOffsetY = { it / 6 }
-                    )
+                slideOutVertically(
+                    animationSpec = tween(300),
+                    targetOffsetY = { it }
+                ) + fadeOut(animationSpec = tween(260))
             }
         ) { backStackEntry ->
             val noteId = backStackEntry.arguments?.getLong("id") ?: -1L
+            val createType = backStackEntry.arguments?.getString("type") ?: "text"
             NoteEditorScreen(
                 viewModel = viewModel,
                 noteId = noteId,
+                createType = createType,
                 onBack = { navController.popBackStack() }
             )
         }
