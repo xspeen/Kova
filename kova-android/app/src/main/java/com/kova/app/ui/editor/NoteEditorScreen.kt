@@ -7,6 +7,12 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -747,22 +754,20 @@ fun NoteEditorScreen(
 /** Small pulsing red dot for the recording indicator. */
 @Composable
 private fun RecordingDot() {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(
-        label = "recDot"
-    )
+    val transition = rememberInfiniteTransition(label = "recDot")
     val alpha by transition.animateFloat(
         initialValue = 0.25f,
         targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(600),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600),
+            repeatMode = RepeatMode.Reverse
         ),
         label = "recDotAlpha"
     )
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier = Modifier
             .size(10.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .androidx.graphics.Color? placeholder
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.error.copy(alpha = alpha))
     )
 }
